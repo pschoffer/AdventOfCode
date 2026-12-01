@@ -18,7 +18,7 @@ const run = async () => {
     const sorted = Object.keys(counts).sort((a, b) => {
         const aCount = counts[a] || 0;
         const bCount = counts[b] || 0;
-        return bCount - aCount;
+        return aCount - bCount;
     }).map(item => Number(item));
 
     const result = (sorted[0] || 1) * (sorted[1] || 1) * (sorted[2] || 1);
