@@ -8,11 +8,12 @@ const inputTestPath = path.join(__dirname, 'test1.txt');
 
 const TREE = '#';
 const run = async () => {
-    // const area = parseInput(inputTestPath);
-    const area = parseInput(inputPath);
+    const area = parseInput(inputTestPath);
+    // const area = parseInput(inputPath);
 
     const maxY = area.length - 1;
     const maxX = area[0]!.length - 1;
+    const maxCoord: Coord = [maxY, maxX];
 
     let squares = 0;
 
@@ -20,27 +21,44 @@ const run = async () => {
         for (let x = 0; x <= maxX; x++) {
             if (area[y]![x] !== TREE) continue;
 
-            const farCorner: Coord = [y + 1, x + 1];
-            while (farCorner[0] <= maxY && farCorner[1] <= maxX) {
+            let farCornerY = y + 1;
+            let farCornerMinX = Math.max(x - 1, 0);
+            let farCornerMaxX = Math.min(maxX, x + 1);
 
-                const allEdges = [farCorner];
-                allEdges.push([y, farCorner[1]], [farCorner[0], x]);
+            while (farCornerY <= maxY) {
+                console.log(`Tree ${y}, ${x} - checking ${farCornerY}, ${farCornerMinX} - ${farCornerMaxX}`);
+                for (let candX = farCornerMinX; candX <= farCornerMaxX; candX++) {
+                    if (area[farCornerY]![candX] !== TREE) continue;
 
-                const foundAll = allEdges.every(corner => area[corner[0]]![corner[1]] === TREE);
 
-                if (foundAll) {
-                    squares++;
+                    // const element = array[candX];
+
                 }
 
-                console.log(`Tree [${y}, ${x}] - checking ${allEdges} - ${foundAll}`)
-
-                farCorner[0]++;
-                farCorner[1]++;
+                farCornerY++;
+                farCornerMinX = Math.max(farCornerMinX - 1, 0);
+                farCornerMaxX = Math.min(maxX, farCornerMaxX + 1);
             }
         }
     }
 
     console.log(squares)
+}
+
+
+function applyAdjustment<T extends (number[])>(source: T, adjustment: T): T {
+    const newCoord = [...source] as T;
+    for (let axIx = 0; axIx < source.length; axIx++) {
+        newCoord[axIx] = source[axIx]! + adjustment[axIx]!;
+    }
+    return newCoord;
+}
+
+const isOutOfBound = (test: number[], max: number[]) => {
+    for (let axIx = 0; axIx < test.length; axIx++) {
+        if (test[axIx]! < 0 || test[axIx]! > max[axIx]!) return true;
+    }
+    return false;
 }
 
 const parseInput = (inputPath: string) => {
