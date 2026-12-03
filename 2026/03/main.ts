@@ -8,8 +8,8 @@ const inputTestPath = path.join(__dirname, 'test1.txt');
 
 const TREE = '#';
 const run = async () => {
-    const area = parseInput(inputTestPath);
-    // const area = parseInput(inputPath);
+    //const area = parseInput(inputTestPath);
+    const area = parseInput(inputPath);
 
     const maxY = area.length - 1;
     const maxX = area[0]!.length - 1;
@@ -21,23 +21,31 @@ const run = async () => {
         for (let x = 0; x <= maxX; x++) {
             if (area[y]![x] !== TREE) continue;
 
-            let farCornerY = y + 1;
-            let farCornerMinX = Math.max(x - 1, 0);
-            let farCornerMaxX = Math.min(maxX, x + 1);
+            for (let nextY = y; nextY <= maxY; nextY++) {
+                for (let nextX = x + 1; nextX <= maxX; nextX++) {
+                    if (area[nextY]![nextX] !== TREE) continue;
 
-            while (farCornerY <= maxY) {
-                console.log(`Tree ${y}, ${x} - checking ${farCornerY}, ${farCornerMinX} - ${farCornerMaxX}`);
-                for (let candX = farCornerMinX; candX <= farCornerMaxX; candX++) {
-                    if (area[farCornerY]![candX] !== TREE) continue;
+                    const firstCorner: Coord = [nextY, nextX];
+                    const distance = getDistance(firstCorner, [y, x]) as Coord;
+
+                    const secondCornerAdjust: Coord = [distance[1], -distance[0]];
+                    const thirdCornerAdjust: Coord = [-distance[0], -distance[1]];
+
+                    const secondCorner = applyAdjustment(firstCorner, secondCornerAdjust);
+                    const thirdCorner = applyAdjustment(secondCorner, thirdCornerAdjust);
+                    const remainingCorners = [secondCorner, thirdCorner];
 
 
-                    // const element = array[candX];
+                    const outOfBounds = remainingCorners.some(corner => isOutOfBound(corner, maxCoord));
+                    if (outOfBounds) continue;
 
+                    const allTrees = remainingCorners.every(corner => area[corner[0]]![corner[1]] === TREE);
+                    if (allTrees) {
+                        squares++;
+                    }
+
+                    console.log(`[${y}, ${x}] => [${nextY}, ${nextX}] => ${distance}  ${remainingCorners} ${allTrees}`);
                 }
-
-                farCornerY++;
-                farCornerMinX = Math.max(farCornerMinX - 1, 0);
-                farCornerMaxX = Math.min(maxX, farCornerMaxX + 1);
             }
         }
     }
@@ -45,6 +53,15 @@ const run = async () => {
     console.log(squares)
 }
 
+function getDistance<T extends (number[])>(a: T, b: T): T {
+    const dist = [...a] as T;
+
+    for (let axIx = 0; axIx < a.length; axIx++) {
+        dist[axIx]! = a[axIx]! - b[axIx]!;
+    }
+
+    return dist;
+}
 
 function applyAdjustment<T extends (number[])>(source: T, adjustment: T): T {
     const newCoord = [...source] as T;
