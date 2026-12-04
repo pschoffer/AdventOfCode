@@ -12,76 +12,68 @@ const run = async () => {
     // const input = parseInput(inputTestPath);
     const input = parseInput(inputPath);
 
-    const instructionCounts = input.map(getMinInstructionCount);
+    const barCode = input.join('');
 
-    const sum = sumArr(instructionCounts);
+    const instructionCount = getMinInstructionCount(barCode);
 
-    console.log(sum)
+    console.log(instructionCount)
 }
 
 const getMinInstructionCount = (barCode: string) => {
-    const candidatePatterns = [...COLORS];
+    let instrLength = 3;
 
-    while (candidatePatterns.length) {
-        const pattern = candidatePatterns.shift()!;
-        const patternMatchResult = doesPatternCoverBarCode(barCode, pattern);
-
-        if (patternMatchResult === 'yes') {
-            console.log(`Found it ${barCode}, ${pattern}, ${pattern.length}`)
-            return pattern.length
-
+    while (instrLength <= barCode.length) {
+        let pattern = ''
+        for (let ix = 0; ix < instrLength; ix++) {
+            pattern += '?'
         }
 
-        if (patternMatchResult === 'partial') {
-            const remainder = barCode.substring(pattern.length, pattern.length + 1);
-            if (remainder == '?') {
-                const newPatterns = COLORS.map(color => pattern + color);
-                candidatePatterns.push(...newPatterns);
-            } else {
-                candidatePatterns.push(pattern + remainder);
-            }
-        }
-
-        // console.log(`Testing ${barCode}, ${pattern} => ${patternMatchResult}`)
+        if (doesPatternCoverBarCode(barCode, pattern)) return instrLength;
+        instrLength++;
     }
 
-    return 0;
+    return instrLength;
 }
 
 
-type PatternMatchResult = 'no' | 'yes' | 'partial';
-const doesPatternCoverBarCode = (barCode: string, pattern: string): PatternMatchResult => {
-    const firstMatchResult = matchPatternAtStart(barCode, pattern);
-    if (!firstMatchResult.success) return 'no';
-
-    let remainder = firstMatchResult.remainder;
+const doesPatternCoverBarCode = (barCode: string, pattern: string): boolean => {
+    let currentPattern = pattern;
+    let remainder = barCode;
     while (remainder.length) {
-        const nextMatchResult = matchPatternAtStart(remainder, pattern);
-        if (!nextMatchResult.success) return 'partial';
+        const nextMatchResult = matchPatternAtStart(remainder, currentPattern);
+        console.log(`Testing ${currentPattern}, ${currentPattern.length}, ${remainder.length}`)
+        if (!nextMatchResult.success) return false;
 
         remainder = nextMatchResult.remainder;
+        currentPattern = nextMatchResult.newPattern;
     }
 
-    return 'yes';
+    return true;
 }
 
 interface PartialPatternMatch {
     success: boolean;
-    remainder: string
+    remainder: string;
+    newPattern: string;
 }
 const matchPatternAtStart = (remainder: string, pattern: string): PartialPatternMatch => {
     let ix = 0;
+    let newPattern = ''
     while (ix < remainder.length && ix < pattern.length) {
-        if (pattern[ix] !== remainder[ix] && remainder[ix] !== '?') {
-            return {
-                success: false,
-                remainder,
-            }
+        if (remainder[ix] === '?') {
+            newPattern += pattern[ix];
+        } else if (pattern[ix] === '?') {
+            newPattern += remainder[ix];
+        } else if (pattern[ix] !== remainder[ix]) {
+            return { success: false, remainder, newPattern }
+        } else {
+            newPattern += pattern[ix];
         }
+
         ix++;
     }
     const newRemainder = remainder.substring(pattern.length);
-    return { success: true, remainder: newRemainder };
+    return { success: true, remainder: newRemainder, newPattern };
 }
 
 const parseInput = (inputPath: string) => {
