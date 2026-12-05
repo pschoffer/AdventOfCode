@@ -21,11 +21,9 @@ const run = async () => {
     while (sequences.length) {
         const current = sequences.shift()!;
 
-        if (current.stepCount >= 3) continue;
-
         for (const instr of input) {
             const newValue = calculateValue(current.value, instr);
-            if (!visitedStates.has(newValue)) {
+            if (!visitedStates.has(newValue) && newValue < 10000) {
                 visitedStates.add(newValue);
                 sequences.push({
                     stepCount: current.stepCount + 1,
