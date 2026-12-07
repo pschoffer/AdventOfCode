@@ -11,6 +11,15 @@ const run = async () => {
     const input = parseInput(inputPath);
 
     const startNode = Object.values(input).find(node => node.connections.size === 2)!;
+    const nodeArea = createNodeArea(input, startNode, true);
+
+    const middleCoord: Coord = [(Object.keys(nodeArea).length - 1) / 2, (Object.keys(nodeArea[0]!).length - 1) / 2]
+
+
+    console.log(nodeArea[middleCoord[0]]![middleCoord[1]])
+}
+
+const createNodeArea = (input: Record<number, Node>, startNode: Node, lower: boolean): Record<number, Record<number, Node>> => {
     startNode!.location = [0, 0];
     const nodeArea: Record<number, Record<number, Node>> = {};
     const addNodeToArea = (node: Node) => {
@@ -76,10 +85,7 @@ const run = async () => {
         }
     }
 
-    const middleCoord: Coord = [maxCoord[0] / 2, maxCoord[1] / 2]
-
-
-    console.log(nodeArea[middleCoord[0]]![middleCoord[1]])
+    return nodeArea;
 }
 
 const parseInput = (inputPath: string) => {
