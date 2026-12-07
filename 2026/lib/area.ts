@@ -6,3 +6,37 @@ export const parseArea = (input: string) => {
 }
 
 export type Coord = [number, number];
+
+export function doesCoordMatch<T extends (number[])>(a: T | undefined, b: T) {
+    if (!a) return false;
+
+    for (let axIx = 0; axIx < a.length; axIx++) {
+        if (a[axIx] !== b[axIx]) return false;
+    }
+    return true;
+}
+
+export function getDistance<T extends (number[])>(a: T, b: T): T {
+    const dist = [...a] as T;
+
+    for (let axIx = 0; axIx < a.length; axIx++) {
+        dist[axIx]! = a[axIx]! - b[axIx]!;
+    }
+
+    return dist;
+}
+
+export function applyAdjustment<T extends (number[])>(source: T, adjustment: T): T {
+    const newCoord = [...source] as T;
+    for (let axIx = 0; axIx < source.length; axIx++) {
+        newCoord[axIx] = source[axIx]! + adjustment[axIx]!;
+    }
+    return newCoord;
+}
+
+export const isOutOfBound = (test: number[], max: number[]) => {
+    for (let axIx = 0; axIx < test.length; axIx++) {
+        if (test[axIx]! < 0 || test[axIx]! > max[axIx]!) return true;
+    }
+    return false;
+}
