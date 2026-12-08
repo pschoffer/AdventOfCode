@@ -40,3 +40,10 @@ export const isOutOfBound = (test: number[], max: number[]) => {
     }
     return false;
 }
+
+export function printCoord<T extends (number[])>(a: T | undefined) {
+    if (!a) return '[]';
+
+    let result = '[' + a.join(', ') + ']';
+    return result;
+}

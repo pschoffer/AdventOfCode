@@ -1,22 +1,42 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { applyAdjustment, Coord, doesCoordMatch } from '../lib/area';
+import { applyAdjustment, Coord, doesCoordMatch, getDistance, printCoord } from '../lib/area';
 
 const __dirname = path.dirname(new URL(import.meta.url).pathname);
 const inputPath = path.join(__dirname, 'input.txt');
 const inputTestPath = path.join(__dirname, 'test1.txt');
 
 const run = async () => {
-    // const input = parseInput(inputTestPath);
-    const input = parseInput(inputPath);
+    // const path = inputTestPath; const targetCoords: Coord[] = [[11, 20], [10, 22], [12, 20]]; const testId = 7;
+    const path = inputPath; const targetCoords: Coord[] = [[47, 30], [29, 59], [56, 35]]; const testId = 2026;
 
-    const startNode = Object.values(input).find(node => node.connections.size === 2)!;
-    const nodeArea = createNodeArea(input, startNode, true);
+    const input = parseInput(path);
 
-    const middleCoord: Coord = [(Object.keys(nodeArea).length - 1) / 2, (Object.keys(nodeArea[0]!).length - 1) / 2]
+    const startNodeIds = Object.values(input).filter(node => node.connections.size === 2)!.map(node => node.id);
 
+    for (const startNodeId of startNodeIds) {
+        for (const lower of [true, false]) {
 
-    console.log(nodeArea[middleCoord[0]]![middleCoord[1]])
+            console.log(`Start Node [Lower: ${lower}] `, startNodeId);
+
+            const freshInput = parseInput(path);
+            createNodeArea(freshInput, freshInput[startNodeId]!, lower);
+
+            const diffs = targetCoords.map((expected, ix) => {
+                const currentNode = freshInput[ix + 1]!
+                const currentLocation = currentNode.location!;
+                return getDistance(expected, currentLocation)
+            });
+
+            console.log(diffs.map(printCoord).join(' '));
+            if (doesCoordMatch(diffs[0], diffs[1]!) && doesCoordMatch(diffs[0], diffs[2]!)) {
+                const testNodeLocation = freshInput[testId]!.location!
+                const expectedLocation = applyAdjustment(testNodeLocation, diffs[0]!);
+                console.log(`Found it! - ${testId}: ${printCoord(expectedLocation)}`);
+                return;
+            }
+        }
+    }
 }
 
 const createNodeArea = (input: Record<number, Node>, startNode: Node, lower: boolean): Record<number, Record<number, Node>> => {
@@ -45,6 +65,7 @@ const createNodeArea = (input: Record<number, Node>, startNode: Node, lower: boo
 
         if (!nextEdgeNodes.length) break;
 
+        nextEdgeNodes.sort((a, b) => lower ? (a.id - b.id) : (b.id - a.id))
         const nextEdgeNode = nextEdgeNodes[0]!;
 
         nextEdgeNode.location = applyAdjustment(currentNode.location!, direction);
