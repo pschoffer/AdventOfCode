@@ -20,7 +20,7 @@ export function getDistance<T extends (number[])>(a: T, b: T): T {
     const dist = [...a] as T;
 
     for (let axIx = 0; axIx < a.length; axIx++) {
-        dist[axIx]! = a[axIx]! - b[axIx]!;
+        dist[axIx]! = b[axIx]! - a[axIx]!;
     }
 
     return dist;
@@ -44,6 +44,10 @@ export const isOutOfBound = (test: number[], max: number[]) => {
 export function printCoord<T extends (number[])>(a: T | undefined) {
     if (!a) return '[]';
 
-    let result = '[' + a.join(', ') + ']';
+    let result = '[' + a.join(',') + ']';
     return result;
+}
+
+export function parseCoord<T extends (number[])>(source: string) {
+    return source.split(',').map(Number) as T;
 }
