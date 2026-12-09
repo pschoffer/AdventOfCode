@@ -51,3 +51,19 @@ export function printCoord<T extends (number[])>(a: T | undefined) {
 export function parseCoord<T extends (number[])>(source: string) {
     return source.split(',').map(Number) as T;
 }
+
+export enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+export const DIR_ADJUSTMENT: Record<Direction, Coord> = {
+    [Direction.North]: [-1, 0],
+    [Direction.South]: [1, 0],
+    [Direction.East]: [0, 1],
+    [Direction.West]: [0, -1],
+}
+
+export const ALL_DIRECTIONS = [Direction.North, Direction.South, Direction.East, Direction.West];
