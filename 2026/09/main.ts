@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { ALL_DIRECTIONS, applyAdjustment, Coord, DIR_ADJUSTMENT, Direction, isOutOfBound } from '../lib/area';
+import { ALL_DIRECTIONS, applyAdjustment, Coord, DIR_ADJUSTMENT, Direction, doesCoordMatch, isOutOfBound } from '../lib/area';
 
 const __dirname = path.dirname(new URL(import.meta.url).pathname);
 const inputPath = path.join(__dirname, 'input.txt');
@@ -9,26 +9,27 @@ const inputTest2Path = path.join(__dirname, 'test2.txt');
 
 const run = async () => {
     // const input = parseInput(inputTestPath);
-    const input = parseInput(inputTest2Path);
-    // const input = parseInput(inputPath);
+    // const input = parseInput(inputTest2Path);
+    const input = parseInput(inputPath);
 
     const candidates = initCandidates(input);
+    const countTarget = countElements(input, /[.\-|FL7J]/);
 
-    const solvedInpit = solveMissing(input, candidates);
+    const solvedInpit = solveMissing(input, candidates, countTarget, 0);
 
     const timeToPrint = calculateTimeToPrint(solvedInpit);
     console.log(JSON.stringify(timeToPrint, null, 2))
 }
 
 
-const solveMissing = (input: string[][], candidates: string[][][]): string[][] => {
-    runDeduction(input, candidates)
+const solveMissing = (input: string[][], candidates: string[][][], target: number, indent: number): string[][] => {
+    runDeduction(input, candidates, target)
 
-    const remainingDots = countDots(input);
+    const remainingDots = countElements(input, /\./);
     if (remainingDots === 0) {
         return input;
     }
-    console.log('RemainingDots: ', remainingDots)
+    logIndent('RemainingDots: ' + remainingDots, indent)
 
     let pointToMakeGuess: Coord | null = null
     for (let y = 0; y < input.length && !pointToMakeGuess; y++) {
@@ -47,32 +48,72 @@ const solveMissing = (input: string[][], candidates: string[][][]): string[][] =
 
         inputCopy[pointToMakeGuess[0]][pointToMakeGuess[1]] = candidate;
         candidatesCopy[pointToMakeGuess[0]][pointToMakeGuess[1]] = [candidate];
-        console.log(`Guessing ${pointToMakeGuess} - ${candidate}`)
+
+        logIndent(`[${remainingDots}] Guessing ${pointToMakeGuess} - ${candidate}`, indent)
         try {
-            return solveMissing(inputCopy, candidatesCopy);
+
+            testLoop(inputCopy, target, pointToMakeGuess);
+            const solvedInput = solveMissing(inputCopy, candidatesCopy, target, indent + 1);
+
+            return solvedInput;
         } catch (e) {
-            console.log('Didnt work');
+            logIndent('Didnt work: ' + (e as any).message, indent);
         }
     }
     throw Error('Cant be solved');
 
 }
 
-const countDots = (input: string[][]) => {
-    let dotCount = 0;
+
+const testLoop = (input: string[][], target: number, start: Coord) => {
+    const loopLength = detectLoop(input, start, start, 0);
+    if (loopLength && loopLength !== target) {
+        throw Error(`loop to small ${loopLength} vs ${target}`)
+    }
+
+}
+function logIndent(text: string, indent: number) {
+    if (indent % 100) return;
+
+    let finalString = ''
+    for (let ix = 0; ix < indent; ix++) {
+        finalString += ' ';
+
+    }
+    finalString += text;
+    console.log(finalString)
+}
+
+const detectLoop = (input: string[][], current: Coord, start: Coord, currentLength: number, from?: Coord): number | null => {
+    const currentItem = input[current[0]]![current[1]]!;
+    if (currentItem === '.') return null;
+
+    if (from && doesCoordMatch(current, start)) return currentLength;
+
+    const nextPoints = NEEDED_DIRECTIONS[currentItem]!
+        .map(direction => applyAdjustment(current, DIR_ADJUSTMENT[direction]))
+        .filter(point => from ? !doesCoordMatch(point, from) : true)
+
+    const nextPoint = nextPoints[0]!;
+
+    return detectLoop(input, nextPoint, start, currentLength + 1, current);
+}
+
+const countElements = (input: string[][], regExp: RegExp) => {
+    let hitCount = 0;
     for (let y = 0; y < input.length; y++) {
         for (let x = 0; x < input[0]!.length; x++) {
-            if (input[y]?.[x] === '.') {
-                dotCount++;
+            if (regExp.test(input[y]?.[x]!)) {
+                hitCount++;
             }
         }
     }
-    return dotCount;
+    return hitCount;
 }
-const runDeduction = (input: string[][], candidates: string[][][]) => {
+const runDeduction = (input: string[][], candidates: string[][][], target: number) => {
     let reductions = 0;
     do {
-        reductions = deduceMissing(input, candidates);
+        reductions = deduceMissing(input, candidates, target);
     } while (reductions);
 }
 
@@ -140,7 +181,7 @@ const TIME_TO_PRINT: Record<string, number> = {
 
 
 
-const deduceMissing = (input: string[][], candidates: string[][][]): number => {
+const deduceMissing = (input: string[][], candidates: string[][][], target: number): number => {
     const maxCoord: Coord = [input.length - 1, input[0]!.length - 1];
     let reductions = 0;
 
@@ -191,6 +232,8 @@ const deduceMissing = (input: string[][], candidates: string[][][]): number => {
                 candidates[y]![x] = newCandidates
                 if (newCandidates.length === 1) {
                     input[y]![x] = newCandidates[0]!
+
+                    testLoop(input, target, [y, x]);
                 } else if (newCandidates.length === 0) {
                     throw Error("This attempt no good")
                 }
