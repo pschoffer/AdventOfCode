@@ -9,15 +9,95 @@ const inputTest2Path = path.join(__dirname, 'test2.txt');
 
 const run = async () => {
     // const input = parseInput(inputTestPath);
-    // const input = parseInput(inputTest2Path);
-    const input = parseInput(inputPath);
+    const input = parseInput(inputTest2Path);
+    // const input = parseInput(inputPath);
+
+    const candidates = initCandidates(input);
+
+    const solvedInpit = solveMissing(input, candidates);
+
+    const timeToPrint = calculateTimeToPrint(solvedInpit);
+    console.log(JSON.stringify(timeToPrint, null, 2))
+}
 
 
-    let newPoints: Coord[] = [];
+const solveMissing = (input: string[][], candidates: string[][][]): string[][] => {
+    runDeduction(input, candidates)
+
+    const remainingDots = countDots(input);
+    if (remainingDots === 0) {
+        return input;
+    }
+    console.log('RemainingDots: ', remainingDots)
+
+    let pointToMakeGuess: Coord | null = null
+    for (let y = 0; y < input.length && !pointToMakeGuess; y++) {
+        for (let x = 0; x < input[0]!.length && !pointToMakeGuess; x++) {
+            if (input[y]![x] === '.') {
+                pointToMakeGuess = [y, x]
+            }
+        }
+    }
+    if (!pointToMakeGuess) throw Error('missing point')
+
+    const pointCandidates = candidates[pointToMakeGuess[0]]![pointToMakeGuess[1]]!;
+    for (const candidate of pointCandidates) {
+        const inputCopy = JSON.parse(JSON.stringify(input));
+        const candidatesCopy = JSON.parse(JSON.stringify(candidates));
+
+        inputCopy[pointToMakeGuess[0]][pointToMakeGuess[1]] = candidate;
+        candidatesCopy[pointToMakeGuess[0]][pointToMakeGuess[1]] = [candidate];
+        console.log(`Guessing ${pointToMakeGuess} - ${candidate}`)
+        try {
+            return solveMissing(inputCopy, candidatesCopy);
+        } catch (e) {
+            console.log('Didnt work');
+        }
+    }
+    throw Error('Cant be solved');
+
+}
+
+const countDots = (input: string[][]) => {
+    let dotCount = 0;
+    for (let y = 0; y < input.length; y++) {
+        for (let x = 0; x < input[0]!.length; x++) {
+            if (input[y]?.[x] === '.') {
+                dotCount++;
+            }
+        }
+    }
+    return dotCount;
+}
+const runDeduction = (input: string[][], candidates: string[][][]) => {
+    let reductions = 0;
     do {
-        newPoints = deduceMissing(input);
-    } while (newPoints.length);
+        reductions = deduceMissing(input, candidates);
+    } while (reductions);
+}
 
+const initCandidates = (input: string[][]) => {
+    const candidates: string[][][] = [];
+    for (let y = 0; y < input.length; y++) {
+        candidates.push([]);
+        for (let x = 0; x < input[0]!.length; x++) {
+            const currentItem = input[y]![x]!;
+
+            let newCandidates: string[] = [];
+            if (currentItem === '.') {
+                newCandidates = Object.keys(TIME_TO_PRINT)
+            } else if (currentItem === '#') {
+                newCandidates = [];
+            } else {
+                newCandidates = [currentItem]
+            }
+            candidates[y]!.push(newCandidates)
+        }
+    }
+    return candidates;
+}
+
+const calculateTimeToPrint = (input: string[][]) => {
     let timeToPrint = 0;
     for (let y = 0; y < input.length; y++) {
         for (let x = 0; x < input[0]!.length; x++) {
@@ -31,16 +111,22 @@ const run = async () => {
             timeToPrint += time;
         }
     }
-
-
-    console.log(JSON.stringify(timeToPrint, null, 2))
+    return timeToPrint;
 }
-
 const VALID_CONNECTIONS = {
     [Direction.North]: ['.', 'F', '7', '|'],
     [Direction.South]: ['.', 'L', 'J', '|'],
     [Direction.East]: ['.', '7', 'J', '-'],
     [Direction.West]: ['.', 'L', 'F', '-']
+}
+
+const NEEDED_DIRECTIONS: Record<string, Direction[]> = {
+    '|': [Direction.North, Direction.South],
+    '-': [Direction.East, Direction.West],
+    'F': [Direction.South, Direction.East],
+    '7': [Direction.West, Direction.South],
+    'L': [Direction.North, Direction.East],
+    'J': [Direction.North, Direction.West],
 }
 
 const TIME_TO_PRINT: Record<string, number> = {
@@ -52,13 +138,18 @@ const TIME_TO_PRINT: Record<string, number> = {
     'J': 13,
 }
 
-const deduceMissing = (input: string[][]): Coord[] => {
-    const newCoords: Coord[] = [];
+
+
+const deduceMissing = (input: string[][], candidates: string[][][]): number => {
     const maxCoord: Coord = [input.length - 1, input[0]!.length - 1];
+    let reductions = 0;
 
     for (let y = 0; y < input.length; y++) {
         for (let x = 0; x < input[0]!.length; x++) {
             if (input[y]![x] !== '.') continue;
+
+            const currentCandidates = candidates[y]![x]!;
+            const candidatesToRemove: string[] = []
 
             const validDirections: Direction[] = [];
             const mustConnectDirections: Direction[] = [];
@@ -67,41 +158,46 @@ const deduceMissing = (input: string[][]): Coord[] => {
 
                 if (isOutOfBound(point, maxCoord)) continue;
 
-                const pointItem = input[point[0]!]![point[1]!]!;
-                if (VALID_CONNECTIONS[direction].includes(pointItem)) {
+                const pointCandidates = candidates[point[0]!]![point[1]!]!;
+                const validConnectionCandidates = pointCandidates.filter(candidate => VALID_CONNECTIONS[direction].includes(candidate));
+
+                if (validConnectionCandidates.length) {
                     validDirections.push(direction);
-                    if (pointItem !== '.') {
+                    if (validConnectionCandidates.length === pointCandidates.length) {
                         mustConnectDirections.push(direction);
                     }
                 }
             }
 
-            let directionsToConnect = validDirections;
-            if (mustConnectDirections.length === 2) {
-                directionsToConnect = mustConnectDirections;
+            for (const candidate of currentCandidates) {
+                const neededDirections = NEEDED_DIRECTIONS[candidate] || [];
+                for (const neededDirection of neededDirections) {
+                    if (!validDirections.includes(neededDirection)) {
+                        candidatesToRemove.push(candidate)
+                    }
+                }
+
+                const notConnectingDirections = ALL_DIRECTIONS.filter(direction => !neededDirections.includes(direction))
+                for (const notConnectingDirection of notConnectingDirections) {
+                    if (mustConnectDirections.includes(notConnectingDirection)) {
+                        candidatesToRemove.push(candidate);
+                    }
+                }
             }
 
-            if (directionsToConnect.length === 2) {
-                newCoords.push([y, x]);
-                let newConnection = '-'
-                if (directionsToConnect.includes(Direction.West) && directionsToConnect.includes(Direction.East)) {
-                    newConnection = '-';
-                } else if (directionsToConnect.includes(Direction.North) && directionsToConnect.includes(Direction.South)) {
-                    newConnection = '|'
-                } else if (directionsToConnect.includes(Direction.South) && directionsToConnect.includes(Direction.East)) {
-                    newConnection = 'F'
-                } else if (directionsToConnect.includes(Direction.South) && directionsToConnect.includes(Direction.West)) {
-                    newConnection = '7'
-                } else if (directionsToConnect.includes(Direction.North) && directionsToConnect.includes(Direction.East)) {
-                    newConnection = 'L'
-                } else {
-                    newConnection = 'J'
+            if (candidatesToRemove.length) {
+                reductions++;
+                const newCandidates = currentCandidates.filter(candidate => !candidatesToRemove.includes(candidate))
+                candidates[y]![x] = newCandidates
+                if (newCandidates.length === 1) {
+                    input[y]![x] = newCandidates[0]!
+                } else if (newCandidates.length === 0) {
+                    throw Error("This attempt no good")
                 }
-                input[y]![x] = newConnection;
             }
         }
     }
-    return newCoords;
+    return reductions;
 }
 
 const parseInput = (inputPath: string) => {
