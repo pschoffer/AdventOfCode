@@ -26,6 +26,16 @@ export function getDistance<T extends (number[])>(a: T, b: T): T {
     return dist;
 }
 
+export function getManhatenDistance<T extends (number[])>(a: T, b: T): number {
+    let dist = 0;
+
+    for (let axIx = 0; axIx < a.length; axIx++) {
+        dist += Math.abs(b[axIx]! - a[axIx]!);
+    }
+
+    return dist;
+}
+
 export function applyAdjustment<T extends (number[])>(source: T, adjustment: T): T {
     const newCoord = [...source] as T;
     for (let axIx = 0; axIx < source.length; axIx++) {
@@ -67,3 +77,15 @@ export const DIR_ADJUSTMENT: Record<Direction, Coord> = {
 }
 
 export const ALL_DIRECTIONS = [Direction.North, Direction.South, Direction.East, Direction.West];
+
+export const findElements = (input: string[][], regExp: RegExp): Coord[] => {
+    const elements: Coord[] = [];
+    for (let y = 0; y < input.length; y++) {
+        for (let x = 0; x < input[0]!.length; x++) {
+            if (regExp.test(input[y]?.[x]!)) {
+                elements.push([y, x]);
+            }
+        }
+    }
+    return elements;
+}
