@@ -7,8 +7,8 @@ const inputPath = path.join(__dirname, 'input.txt');
 const inputTestPath = path.join(__dirname, 'test1.txt');
 
 const run = async () => {
-    // const input = parseInput(inputTestPath);
-    const input = parseInput(inputPath);
+    const input = parseInput(inputTestPath);
+    // const input = parseInput(inputPath);
 
     let result = 1;
     for (const area of input) {
@@ -22,71 +22,100 @@ const run = async () => {
 }
 
 const countStepsPerArea = (area: string[][]): number => {
-    let steps = 0;
 
     const robots = findElements(area, /@/);
     const savePoints = findElements(area, /S/);
 
+
+    const firstPath: Path = {
+        steps: 0,
+        estimate: getManhatenDistanceToSavePoints(robots, savePoints),
+        currentCoords: robots,
+        savePoints,
+    }
+    const paths: Path[] = [firstPath];
+    const visited: Record<string, number> = {};
+    const robotSteps = countStepsForRobot(area, visited, paths);
+
+
+
+    return robotSteps;
+}
+
+const getManhatenDistanceToSavePoints = (robots: Coord[], savePoints: Coord[]) => {
+    let totalDistance = 0;
     for (let ix = 0; ix < robots.length; ix++) {
         const robot = robots[ix]!
         const savePoint = savePoints[ix]!
-
-        const firstPath: Path = {
-            distance: 0,
-            estimate: getManhatenDistance(robot, savePoint),
-            currentCoord: robot,
-        }
-        const paths: Path[] = [firstPath];
-        const visited: Record<string, number> = {};
-        const robotSteps = countStepsForRobot(area, savePoint, visited, paths);
-        steps += robotSteps;
-
+        totalDistance += getManhatenDistance(robot, savePoint);
     }
-
-
-    return steps;
+    return totalDistance;
 }
 
 interface Path {
-    distance: number;
+    steps: number;
     estimate: number;
-    currentCoord: Coord;
+    currentCoords: Coord[];
+    savePoints: Coord[];
 }
 
-const countStepsForRobot = (area: string[][], to: Coord, visited: Record<string, number>, paths: Path[]) => {
-    if (!paths.length) throw Error("Wooooh");
-    paths.sort((a, b) => (a.distance + a.estimate) - (b.distance + b.estimate))
+const getPathKey = (coords: Coord[]) => {
+    let finalKey = '';
 
-    const maxCoord = [area.length - 1, area[0]!.length - 1];
-
-    const path = paths.shift()!;
-    const currentKey = printCoord(path.currentCoord);
-
-    if (!visited[currentKey] || visited[currentKey] > path.distance) {
-        visited[currentKey] = path.distance;
-
-        for (const dir of ALL_DIRECTIONS) {
-            const candidatePoint = applyAdjustment(path.currentCoord, DIR_ADJUSTMENT[dir]);
-            const newDistance = path.distance + 1;
-            const pointKey = printCoord(candidatePoint);
-
-            if (isOutOfBound(candidatePoint, maxCoord)) continue;
-            if (area[candidatePoint[0]]![candidatePoint[1]] === '#') continue;
-            if (visited[pointKey] && visited[pointKey] <= newDistance) continue;
-
-            if (doesCoordMatch(candidatePoint, to)) return newDistance;
-
-            paths.push({
-                currentCoord: candidatePoint,
-                distance: newDistance,
-                estimate: getManhatenDistance(candidatePoint, to),
-            })
-        }
-
+    for (const current of coords) {
+        finalKey += printCoord(current);
 
     }
+    return finalKey;
+}
 
-    return countStepsForRobot(area, to, visited, paths);
+const countStepsForRobot = (area: string[][], visited: Record<string, number>, paths: Path[]) => {
+    while (paths.length) {
+        paths.sort((a, b) => (a.steps + a.estimate) - (b.steps + b.estimate))
+
+        const path = paths.shift()!;
+        const currentKey = getPathKey(path.currentCoords);
+
+        if (!visited[currentKey] || visited[currentKey] > path.steps) {
+            visited[currentKey] = path.steps;
+
+            for (const dir of ALL_DIRECTIONS) {
+                const adjustment = DIR_ADJUSTMENT[dir];
+                const newCurrentPoints: Coord[] = []
+
+                let savedRobots = 0;
+                for (const currentCoord of path.currentCoords) {
+                    const newCoord = applyAdjustment(currentCoord, adjustment);
+
+                    const item = area[newCoord[0]]![newCoord[1]]
+                    if (item === '#') {
+                        newCurrentPoints.push(currentCoord)
+                    } else {
+                        newCurrentPoints.push(newCoord);
+                        if (item === 'S') {
+                            savedRobots++;
+                        }
+                    }
+                }
+
+                const newSteps = path.steps + 1;
+                const newPointsKey = getPathKey(newCurrentPoints);
+
+                if (visited[newPointsKey] && visited[newPointsKey] <= newSteps) continue;
+
+                if (savedRobots === path.currentCoords.length) return newSteps;
+
+                paths.push({
+                    currentCoords: newCurrentPoints,
+                    steps: newSteps,
+                    estimate: getManhatenDistanceToSavePoints(newCurrentPoints, path.savePoints),
+                    savePoints: path.savePoints,
+                })
+            }
+        }
+    }
+    throw Error("No error")
+
 }
 
 
